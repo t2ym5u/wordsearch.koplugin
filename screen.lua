@@ -141,6 +141,13 @@ function WordSearchScreen:_loadSolo()
     self.match = nil
 end
 
+-- Records (game-common's puzzle_stats.lua): a solo grid with every word
+-- found; ScreenBase keeps the multiplayer mode out of them.
+function WordSearchScreen:solveRecord()
+    if self.party or not self.board:allFound() then return nil end
+    return { size = T("%1×%1", self.board.size) }
+end
+
 function WordSearchScreen:isRoundOver()
     if self.party then return self.match:isRoundOver(self.board) end
     return self.board:allFound()

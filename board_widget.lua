@@ -143,8 +143,8 @@ function WordSearchBoardWidget:paintTo(bb, x, y)
         bb:paintRect(x, y + i * cell, self.w, 1, C_GRID)
     end
 
-    -- Border
-    local thick = 2
+    -- Border (thicker with the Display setting's thick grid lines)
+    local thick = require("game_display").lineWidth(2)
     bb:paintRect(x, y, self.w, thick, C_BORDER)
     bb:paintRect(x, y + self.h - thick, self.w, thick, C_BORDER)
     bb:paintRect(x, y, thick, self.h, C_BORDER)
