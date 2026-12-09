@@ -22,6 +22,7 @@ local T               = require("ffi/util").template
 local ScreenBase            = require("screen_base")
 local MenuHelper            = require("menu_helper")
 local Party                 = require("party")
+local Timer                 = require("timer")
 local PartyMatch            = lrequire("party_match")
 local WordSearchBoard       = lrequire("board")
 local WordSearchBoardWidget = lrequire("board_widget")
@@ -641,11 +642,17 @@ function WordSearchScreen:_scoresText(pad)
     return table.concat(parts, ScreenBase.STATUS_SEP)
 end
 
+-- The countdown reads a game-common Timer (paused while the reader sleeps)
+-- instead of taking one second off per tick: a tick runs late when a repaint
+-- is slow, and the round used to last longer than announced.
 function WordSearchScreen:_startCountdown()
     self:_stopCountdown()
     local m = self.match
     if not (self.party and m and m:hasClock()) or m:isRoundOver(self.board) then return end
     local gen = self._tick_gen
+    self._clock = Timer:new()
+    self._clock:start()
+    self._clock_used = 0
     self:schedule(1, function() self:_onTick(gen) end)
 end
 
@@ -653,11 +660,17 @@ function WordSearchScreen:_stopCountdown()
     -- Any pending tick sees a newer generation and does nothing.
     self._tick_gen = (self._tick_gen or 0) + 1
     self:cancelScheduled()
+    if self._clock then self._clock:stop() end
+    self._clock = nil
 end
 
 function WordSearchScreen:_onTick(gen)
-    if gen ~= self._tick_gen or not self.party then return end
-    if self.match:tick() then
+    if gen ~= self._tick_gen or not self.party or not self._clock then return end
+    -- Whole seconds gone since the last tick (0, 1, or more after a slow one).
+    local used = math.floor(self._clock:getElapsed())
+    local secs = used - self._clock_used
+    self._clock_used = used
+    if secs > 0 and self.match:tick(secs) then
         self.match:revealMissed(self.board)
         self:_onRoundEnd()
         return
@@ -667,9 +680,12 @@ function WordSearchScreen:_onTick(gen)
         if self.header_msg_ticks <= 0 then self.header_msg = nil end
     end
     if self.header_widget then
-        self.header_widget:setText(self:_headerText())
-        local frame = self.header_frame
-        UIManager:setDirty(self, function() return "fast", frame.dimen end)
+        local text = self:_headerText()
+        if text ~= self.header_widget.text then
+            self.header_widget:setText(text)
+            -- Full width, fixed height: repaint this box alone.
+            self:repaintPart(self.header_frame)
+        end
     end
     self:schedule(1, function() self:_onTick(gen) end)
 end

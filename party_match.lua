@@ -70,10 +70,10 @@ function Match:credit(board, i, player)
     return pts
 end
 
--- One second off the clock. Returns true when that ran it out.
-function Match:tick()
+-- `secs` seconds (default 1) off the clock. Returns true when that ran it out.
+function Match:tick(secs)
     if not self:hasClock() or self.time_up then return false end
-    self.time_left = math.max(0, self.time_left - 1)
+    self.time_left = math.max(0, self.time_left - (secs or 1))
     if self.time_left == 0 then
         self.time_up = true
         return true
